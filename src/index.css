@@ -1,0 +1,35 @@
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Anton", sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-[#F4F4F2] text-black font-sans antialiased;
+  }
+}
+
+.brutal-card {
+  @apply bg-white border-[6px] border-black shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] relative;
+}
+
+.brutal-button {
+  @apply bg-emerald-400 text-black font-display text-2xl border-[6px] border-black shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] 
+         hover:bg-emerald-300 hover:translate-x-[-4px] hover:translate-y-[-4px] hover:shadow-[16px_16px_0px_0px_rgba(0,0,0,1)]
+         active:translate-x-[4px] active:translate-y-[4px] active:shadow-none
+         transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed;
+}
+
+.brutal-input {
+  @apply bg-white border-[6px] border-black p-6 font-mono text-lg text-black
+         focus:outline-none focus:bg-emerald-50
+         placeholder:text-zinc-400 transition-all;
+}
+
+.emerald-accent-panel {
+  @apply bg-emerald-100 border-[6px] border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)];
+}
