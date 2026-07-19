@@ -1,7 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
 export async function generateRecap(
   images: { data: string; mimeType: string }[], 
   context?: { 
@@ -11,8 +9,17 @@ export async function generateRecap(
     style?: 'santai' | 'formal';
     includeHook?: boolean;
     includeOutro?: boolean;
+    apiKey?: string;
   }
 ) {
+  // Prioritaskan API key yang dimasukkan pengguna, fallback ke env build-time.
+  const apiKey = context?.apiKey?.trim() || process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    throw new Error("MISSING_API_KEY");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
   const model = "gemini-3-flash-preview";
   
   const imageParts = images.map(img => ({

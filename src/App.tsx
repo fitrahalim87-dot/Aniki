@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { motion, AnimatePresence } from 'motion/react';
-import { Upload, X, Loader2, Sparkles, Copy, FileDown, Trash2, FileText, History as HistoryIcon, Hash, BookOpen, Clock, ChevronDown, ChevronUp } from 'lucide-react';
+import { Upload, X, Loader2, Sparkles, Copy, FileDown, Trash2, FileText, History as HistoryIcon, Hash, BookOpen, Clock, ChevronDown, ChevronUp, KeyRound, Eye, EyeOff, CheckCircle2, ExternalLink } from 'lucide-react';
 import { generateRecap } from './lib/gemini';
 
 interface MangaImage {
@@ -33,6 +33,13 @@ export default function App() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [showHistory, setShowHistory] = useState(false);
 
+  // API Key integration
+  const [apiKey, setApiKey] = useState('');
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [showApiModal, setShowApiModal] = useState(false);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [apiKeySaved, setApiKeySaved] = useState(false);
+
   // Load history from localStorage on mount
   useEffect(() => {
     const savedHistory = localStorage.getItem('manga_recap_history');
@@ -43,7 +50,29 @@ export default function App() {
         console.error("Failed to parse history", e);
       }
     }
+    const savedKey = localStorage.getItem('aniki_api_key');
+    if (savedKey) {
+      setApiKey(savedKey);
+      setApiKeyInput(savedKey);
+    }
   }, []);
+
+  const saveApiKey = () => {
+    const trimmed = apiKeyInput.trim();
+    setApiKey(trimmed);
+    localStorage.setItem('aniki_api_key', trimmed);
+    setApiKeySaved(true);
+    setTimeout(() => {
+      setApiKeySaved(false);
+      setShowApiModal(false);
+    }, 1200);
+  };
+
+  const clearApiKey = () => {
+    setApiKey('');
+    setApiKeyInput('');
+    localStorage.removeItem('aniki_api_key');
+  };
 
   // Save history to localStorage whenever it changes
   useEffect(() => {
@@ -91,7 +120,12 @@ export default function App() {
 
   const handleGenerate = async () => {
     if (images.length === 0) return;
-    
+
+    if (!apiKey) {
+      setShowApiModal(true);
+      return;
+    }
+
     setLoading(true);
     setRecap(null);
     
@@ -115,7 +149,8 @@ export default function App() {
         maxWords, 
         style,
         includeHook,
-        includeOutro
+        includeOutro,
+        apiKey
       });
       const finalRecap = result || "Gagal membuat recap. Coba lagi.";
       setRecap(finalRecap);
@@ -140,7 +175,12 @@ export default function App() {
       
     } catch (error) {
       console.error(error);
-      setRecap("Waduh, ada masalah teknis nih. Coba upload gambarnya lagi atau cek kuota API kamu.");
+      if (error instanceof Error && error.message === "MISSING_API_KEY") {
+        setShowApiModal(true);
+        setRecap(null);
+      } else {
+        setRecap("Waduh, ada masalah teknis nih. Cek apakah API Key kamu valid, atau coba upload gambarnya lagi.");
+      }
     } finally {
       setLoading(false);
     }
@@ -189,16 +229,29 @@ export default function App() {
           </div>
         </div>
         
-        <button 
-          onClick={() => setShowHistory(!showHistory)}
-          className={`flex items-center gap-4 font-display text-lg py-5 px-10 transition-all duration-300 border-[6px] border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]
-            ${showHistory 
-              ? 'bg-black text-white translate-x-[4px] translate-y-[4px] shadow-none' 
-              : 'bg-emerald-400 text-black hover:bg-emerald-300 active:shadow-none active:translate-x-[4px] active:translate-y-[4px]'}`}
-        >
-          <HistoryIcon className="w-6 h-6" />
-          ARCHIVES: {history.length}
-        </button>
+        <div className="flex flex-col sm:flex-row gap-6">
+          <button 
+            onClick={() => setShowApiModal(true)}
+            className={`flex items-center gap-4 font-display text-lg py-5 px-10 transition-all duration-300 border-[6px] border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-[4px] active:translate-y-[4px]
+              ${apiKey 
+                ? 'bg-black text-emerald-400 hover:bg-zinc-800' 
+                : 'bg-white text-black hover:bg-zinc-50'}`}
+          >
+            <KeyRound className="w-6 h-6" />
+            {apiKey ? 'API: CONNECTED' : 'SET API KEY'}
+          </button>
+
+          <button 
+            onClick={() => setShowHistory(!showHistory)}
+            className={`flex items-center gap-4 font-display text-lg py-5 px-10 transition-all duration-300 border-[6px] border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]
+              ${showHistory 
+                ? 'bg-black text-white translate-x-[4px] translate-y-[4px] shadow-none' 
+                : 'bg-emerald-400 text-black hover:bg-emerald-300 active:shadow-none active:translate-x-[4px] active:translate-y-[4px]'}`}
+          >
+            <HistoryIcon className="w-6 h-6" />
+            ARCHIVES: {history.length}
+          </button>
+        </div>
       </header>
 
       {/* Main Content */}
@@ -580,6 +633,99 @@ export default function App() {
       >
         <HistoryIcon className="w-10 h-10" />
       </button>
+
+      {/* API Key Integration Modal */}
+      <AnimatePresence>
+        {showApiModal && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm"
+            onClick={() => setShowApiModal(false)}
+          >
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 40 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 40 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-2xl bg-white border-[6px] border-black shadow-[16px_16px_0px_0px_rgba(0,0,0,1)] p-10 md:p-14 space-y-10 relative"
+            >
+              <button 
+                onClick={() => setShowApiModal(false)}
+                className="absolute top-6 right-6 bg-white border-[4px] border-black text-black p-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:bg-red-500 hover:text-white transition-all"
+              >
+                <X className="w-6 h-6" />
+              </button>
+
+              <div className="flex items-center gap-5 border-b-[6px] border-black pb-8">
+                <div className="p-4 bg-emerald-400 border-[5px] border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rotate-[-3deg]">
+                  <KeyRound className="w-9 h-9 text-black" />
+                </div>
+                <div>
+                  <h2 className="font-display text-4xl md:text-5xl uppercase tracking-tight text-black">API INTEGRATION</h2>
+                  <p className="font-mono text-[10px] md:text-xs text-zinc-500 uppercase tracking-[0.3em] font-black">Gemini AI • Connect Your Key</p>
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                <label className="font-mono text-xs uppercase text-zinc-500 font-black tracking-[0.2em] flex items-center gap-3">
+                  <KeyRound className="w-5 h-5 text-emerald-600" /> Gemini API Key
+                </label>
+                <div className="relative">
+                  <input 
+                    type={showApiKey ? 'text' : 'password'}
+                    placeholder="AIza..."
+                    value={apiKeyInput}
+                    onChange={(e) => setApiKeyInput(e.target.value)}
+                    className="brutal-input w-full pr-16"
+                  />
+                  <button 
+                    onClick={() => setShowApiKey(!showApiKey)}
+                    className="absolute right-5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-black transition-colors"
+                    aria-label={showApiKey ? 'Sembunyikan API key' : 'Tampilkan API key'}
+                  >
+                    {showApiKey ? <EyeOff className="w-6 h-6" /> : <Eye className="w-6 h-6" />}
+                  </button>
+                </div>
+                <a 
+                  href="https://aistudio.google.com/app/apikey" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 font-mono text-xs text-emerald-700 hover:text-black font-black uppercase tracking-[0.15em] underline underline-offset-4"
+                >
+                  <ExternalLink className="w-4 h-4" /> Dapatkan API Key gratis di Google AI Studio
+                </a>
+                <p className="font-mono text-[11px] text-zinc-500 leading-relaxed">
+                  API Key kamu disimpan hanya di browser ini (localStorage) dan tidak dikirim ke server mana pun selain Google Gemini.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-6 pt-2">
+                <button 
+                  onClick={saveApiKey}
+                  disabled={!apiKeyInput.trim()}
+                  className="brutal-button flex-1 flex items-center justify-center gap-4 py-6 text-xl disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  {apiKeySaved ? (
+                    <><CheckCircle2 className="w-7 h-7" /> TERSIMPAN</>
+                  ) : (
+                    <><CheckCircle2 className="w-7 h-7" /> SIMPAN & HUBUNGKAN</>
+                  )}
+                </button>
+                {apiKey && (
+                  <button 
+                    onClick={clearApiKey}
+                    className="flex items-center justify-center gap-3 font-display text-lg px-8 py-6 border-[6px] border-black bg-white text-red-500 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] hover:bg-red-500 hover:text-white hover:shadow-none hover:translate-x-[8px] hover:translate-y-[8px] transition-all uppercase"
+                  >
+                    <Trash2 className="w-6 h-6" /> HAPUS
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
