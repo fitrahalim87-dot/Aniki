@@ -20,7 +20,7 @@ export async function generateRecap(
   }
 
   const ai = new GoogleGenAI({ apiKey });
-  const model = "gemini-3-flash-preview";
+  const model = "gemini-2.5-flash";
   
   const imageParts = images.map(img => ({
     inlineData: {
@@ -72,15 +72,24 @@ export async function generateRecap(
     Berikan output berupa teks murni yang siap dibaca sebagai naskah video tanpa label label teknis (seperti [Hook], [Narasi], dll) kecuali diminta, pastikan mengalir secara natural.
   `;
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: {
-      parts: [
-        ...imageParts,
-        { text: prompt }
-      ]
-    },
-  });
+  try {
+    const response = await ai.models.generateContent({
+      model,
+      contents: {
+        parts: [
+          ...imageParts,
+          { text: prompt }
+        ]
+      },
+    });
 
-  return response.text;
+    return response.text;
+  } catch (err: any) {
+    console.error("[v0] Gemini API error:", err);
+    const message = err?.message || String(err);
+    if (/API key|API_KEY|invalid|permission|401|403/i.test(message)) {
+      throw new Error("INVALID_API_KEY");
+    }
+    throw new Error(message);
+  }
 }
